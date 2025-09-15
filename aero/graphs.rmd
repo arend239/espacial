@@ -1,0 +1,209 @@
+---
+title: "Espacial"
+output: html_document
+---
+
+João Arend - 00577787
+
+## Gráfico de Pontos
+
+### Aeroportos mais movimentados do mundo
+
+```{r opt, include=FALSE, echo= FALSE}
+
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+```
+
+Datasets
+```{r libs, echo= FALSE, }
+
+library(dplyr)
+library(plotly)
+library(readr)
+library(ggplot2)
+library(maps)
+
+```
+
+```{r}
+
+df1 <- read_csv('airports.csv')
+df2 <- read_csv('wiki_info.csv')
+
+df1 <- df1 %>%
+  select(id, ident, name, latitude_deg, longitude_deg, country_name)
+
+df2 <- df2 %>%
+  mutate(ident = sapply(strsplit(ident, "/"), function(x) x[2]))
+
+df <- df1 %>%
+  filter(ident %in% df2$ident)
+
+head(df)
+```
+
+```{r}
+
+fig <- plot_geo(df, lat = ~latitude_deg, lon = ~longitude_deg) %>%
+  add_markers(
+    text = ~paste("Ident:", ident, "<br>Name:", name, "<br>Country:", country_name),
+    hoverinfo = "text",
+    size = 10
+  ) %>%
+  layout(
+    geo = list(
+      scope = 'world',
+      projection = list(type = 'natural earth'),
+      showland = TRUE,
+      showcountries = T,
+      landcolor = toRGB("gray95"),
+      countrycolor = toRGB("gray80")
+    )
+  )
+
+fig
+```
+
+```{r}
+
+fig <- plot_geo(df, lat = ~latitude_deg, lon = ~longitude_deg) %>%
+  add_markers(
+    text = ~paste("Ident:", ident, "<br>Name:", name, "<br>Country:", country_name),
+    hoverinfo = "text",
+    size = 10
+  ) %>%
+  layout(
+    geo = list(
+      scope = 'world',
+      projection = list(type = 'conic equidistant'),
+      showland = TRUE,
+      landcolor = toRGB("gray95"),
+      countrycolor = toRGB("gray80")
+    )
+  )
+
+fig
+```
+
+## Gráfico de Área
+
+### Número 'Large Airports' por país
+
+```{r}
+
+df1 <- read_csv('airports.csv')
+
+df_large_airports <- df1 %>%
+  filter(type == "large_airport")
+
+airports_cont <- df_large_airports %>%
+  group_by(country_name) %>%
+  summarise(
+    quant = n(),
+    .groups = 'drop'
+  ) %>%
+  arrange(desc(quant))
+
+head(airports_cont, 10)
+
+```
+
+```{r}
+
+library(plotly)
+
+fig <- plot_geo(airports_cont) %>%
+  add_trace(
+    z = ~quant,
+    locations = ~country_name,
+    locationmode = 'country names',
+    colors = 'Blues',
+    text = ~paste(
+      "<b>Country:</b> ", country_name, "<br>",
+      "<b>Large Airports:</b> ", quant
+    ),
+    hoverinfo = 'text',
+    marker = list(line = list(color = toRGB("white"), width = 0.5))
+  ) %>%
+  layout(
+    geo = list(
+      scope = 'world',
+      showframe = FALSE,
+      showcoastlines = TRUE,
+      projection = list(type = 'mercator')
+    )
+  ) %>%
+  colorbar(title = "Large Airports")
+
+fig
+```
+
+
+## EUA
+
+```{r}
+
+df1 <- read_csv('airports.csv')
+
+df_usa <- df1 %>%
+  filter(iso_country == "US") %>%
+  filter(!is.na(iso_region))
+
+df_usa <- df_usa %>%
+  mutate(
+    state_code = gsub("US-", "", iso_region)
+  )
+
+contagem_por_estado <- df_usa %>%
+  group_by(state_code) %>%
+  summarise(
+    quantidade_aeroportos = n(),
+    .groups = 'drop'
+  ) %>%
+  arrange(desc(quantidade_aeroportos))
+
+head(contagem_por_estado, 10)
+```
+
+```{r}
+# library(ggspatial)
+usa_states_map <- map_data("state")
+df_usa_large <- df_usa %>%
+  filter(type == "large_airport")
+
+contagem_large_por_estado <- df_usa_large %>%
+  group_by(state_code) %>%
+  summarise(
+    quantidade_large_airports = n(),
+    .groups = 'drop'
+  )
+
+fig_large <- plot_geo(
+  data = contagem_large_por_estado,
+  locationmode = 'USA-states'
+) %>%
+  add_trace(
+    z = ~quantidade_large_airports,
+    locations = ~state_code,
+    color = ~quantidade_large_airports,
+    colors = 'Blues',
+    text = ~paste(
+      "State: ", state_code, "<br>",
+      "Large Airports: ", quantidade_large_airports
+    ),
+    hoverinfo = 'text'
+  ) %>%
+  layout(
+    title = list(
+      text = "<b>Number of Large Airports by US State</b>",
+      x = 0.5,
+      xanchor = 'center'
+    ),
+    geo = list(
+      scope = 'usa',
+      projection = list(type = 'albers usa')
+    )
+  )
+
+fig_large
+```
