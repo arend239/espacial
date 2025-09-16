@@ -1,0 +1,95 @@
+---
+title: "Estatística espacial - Tarefa 2"
+subtitle: 'Padrões Pontuais'
+output:
+  html_document:
+    toc: true
+    number_sections: true
+    toc_float:
+      collapsed: false
+      smooth_scroll: false
+---
+
+```{r message=FALSE, warning=FALSE}
+libs <- c(
+  "tidyverse", "mapview", "RColorBrewer", "leaflet", "sf",
+  "readxl", "spatstat", "raster", "dplyr", "gridExtra",
+  "HistData", "spatstat.geom", "ggpointdensity"
+)
+
+for (lib in libs) {
+  if (!requireNamespace(lib, quietly = TRUE)) {
+    install.packages(lib)
+  }
+  library(lib, character.only = TRUE)
+}
+```
+
+
+## Questão 3 {-}
+Avalie se os dados observados por Jonh Snow podem ser considerados um CRS.
+
+Divida a área em quadrantes e utilize a distribuição qui-quadrado, também utilize a função G.
+
+```{r}
+
+deaths = Snow.deaths
+streets = Snow.streets
+
+```
+
+```{r}
+window <- owin(xrange = c(min(deaths$x), max(deaths$x)),
+               yrange = c(min(deaths$y), max(deaths$y)))
+
+# Convert the data frame to a ppp object
+deaths_ppp <- ppp(x = deaths$x, y = deaths$y, window = window)
+
+themeval = theme(panel.border = element_blank(),
+                 panel.grid.major = element_blank(),
+                 panel.grid.minor = element_blank(),
+                 axis.line = element_blank(),
+                 axis.ticks = element_blank(),
+                 axis.text.x = element_blank(),
+                 axis.text.y = element_blank(),
+                 axis.title.x = element_blank(),
+                 axis.title.y = element_blank(),
+                 legend.key = element_blank(),
+                 plot.margin = unit(c(0.5, 0, 0, 0), "cm"))
+js = ggplot() +
+  geom_path(data=streets,aes(x=x, y=y, group = street), color="grey50") +
+  geom_pointdensity(data = deaths,aes(x=x, y=y), size=1,adjust=0.1) +
+  coord_fixed() +
+  scale_color_viridis_c() +
+  theme_bw() +
+  themeval
+js
+
+```
+
+**Resolução**
+
+```{r}
+
+quadrat_test_4 <- quadrat.test(deaths_ppp, nx = 4, ny = 4, method = "Chisq")
+# quadrat_test_6 <- quadrat.test(deaths_ppp, nx = 6, ny = 6, method = "Chisq")
+
+# Visualizar quadrantes
+# plot(deaths_ppp, main = "Distribuição de óbitos com quadrantes")
+# plot(quadrat_test_4, add = TRUE, cex = 0.8)
+
+# Resultado do teste qui-quadrado
+print(quadrat_test_4)
+# print(quadrat_test_6)
+```
+
+Pelo p-valor extremamente baixo rejeitamos a hipótese nula de que a distribuição das mortes no mapa segue um padrão de Completa Aleatoriedade Espacial (CSR).
+
+Função G
+```{r}
+
+G_obs <- Gest(deaths_ppp)
+plot(G_obs, main = "Função G - Distância ao vizinho mais próximo")
+```
+
+Conforme a curva empirica, a cima da teórica, há indicios de não se tratar de um processo de completa aleatoriedade.
